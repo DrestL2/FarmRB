@@ -129,7 +129,9 @@
 <div id="sidebar">
     <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
         <div id="game-time">00:00</div>
-        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#ffd700; border:1px solid #ffd700; cursor:pointer;" onclick="toggleFAQ(true)">?</button>
+        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#ffd700; border:1px solid #ffd700; cursor:pointer; margin-right: 5px;" onclick="toggleFAQ(true)">?</button>
+        <!-- ДОБАВЛЕННАЯ КНОПКА ВОССТАНОВЛЕНИЯ БАЗЫ -->
+        <button id="restore-btn" style="width:30px; height:30px; border-radius:50%; background:#8b0000; color:#fff; border:1px solid #ff4444; cursor:pointer; display:none;" onclick="emergencyRestore()" title="Восстановить базу">↺</button>
     </div>
     <button onclick="toggleEditor()" id="editor-btn" class="btn btn-editor">РЕДАКТОР: ВЫКЛ</button>
 
@@ -484,8 +486,21 @@
     }
 
     function toggleEditor() {
-        if (!isEditorMode) { if (prompt("Пароль:") === "D36rk43mgm") isEditorMode = true; else return; } else isEditorMode = false;
+        if (!isEditorMode) { 
+            if (prompt("Пароль:") === "D36rk43mgm") {
+                isEditorMode = true; 
+            } else {
+                return;
+            }
+        } else {
+            isEditorMode = false;
+        }
+        
         document.getElementById('editor-btn').classList.toggle('active', isEditorMode);
+        document.getElementById('editor-btn').innerText = isEditorMode ? "РЕДАКТОР: ВКЛ" : "РЕДАКТОР: ВЫКЛ";
+        
+        // Показываем или скрываем кнопку восстановления базы
+        document.getElementById('restore-btn').style.display = isEditorMode ? "block" : "none";
     }
 
     function resetTimers() { if(confirm("Сбросить?")) bossData.forEach(b => { if (b.isAlive || b.deathTime) rbRef.child(b.id).update({ isAlive: false, deathTime: null }); }); }
@@ -528,7 +543,14 @@
         }
         isDrag = false;
     };
+
+    // ФУНКЦИЯ ЗАЩИЩЕНА ОТ ЗАПУСКА БЕЗ ПАРОЛЯ
     function emergencyRestore() {
+        if (!isEditorMode) {
+            alert("Нет доступа! Сначала включите режим редактора.");
+            return;
+        }
+
         if (confirm("Вы уверены, что хотите перезаписать базу данных боссов из локального списка?")) {
             bossData.forEach(boss => {
                 rbRef.child(boss.id).set({
@@ -540,6 +562,7 @@
             alert("База данных успешно восстановлена!");
         }
     }
+
 function copyTrayLink() {
     const link = "https://drive.google.com/file/d/1tTao028f2g6yRt5akAwOVub0mBg-Fmtz/view?usp=drive_link";
     navigator.clipboard.writeText(link).then(() => {
