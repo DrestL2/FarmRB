@@ -83,19 +83,6 @@
             box-shadow: 0 0 5px rgba(0, 255, 204, 0.5);
         }
 
-        /* ВЕРХНЯЯ ПАНЕЛЬ ЭПИКОВ */
-        #top-sidebar {
-            position: fixed; top: 10px; left: 500px; 
-            padding: 5px; z-index: 900; border-radius: 10px;
-            display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
-        }
-        .epic-item { background: rgba(25, 25, 25, 0.7); border: 1px solid #444; border-radius: 6px; padding: 5px; text-align: center; cursor: pointer; }
-        .epic-name { font-size: 10px; font-weight: bold; text-transform: uppercase; color: #aaa; margin-bottom: 2px; }
-        .epic-timer { font-family: monospace; font-size: 12px; font-weight: bold; }
-        .timer-wait { color: #ffd700; }
-        .timer-window { color: #ff00ff; text-shadow: 0 0 5px #ff00ff; }
-        .timer-ready { color: #ff3300; animation: blink 1s infinite; }
-
         /* ЭЛЕМЕНТЫ СПИСКА */
         .monitor-item { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 10px; border-bottom: 1px solid #222; cursor: pointer; }
         .monitor-note { font-size: 11px; color: #00ffcc; opacity: 0.7; margin-top: 2px; }
@@ -117,14 +104,10 @@
 
         /* ОВЕРЛЕИ */
         #faq-overlay, #minimap-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); z-index: 5000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
-        #hidden-date-input { position: absolute; opacity: 0; pointer-events: none; }
         .special-marker { background: #ffd700 !important; border: 2px solid #fff !important; animation: pulse 1.5s infinite; z-index: 25; }
     </style>
 </head>
 <body>
-
-<input type="datetime-local" id="hidden-date-input">
-<div id="top-sidebar"></div>
 
 <div id="sidebar">
     <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
@@ -159,10 +142,7 @@
                • <b>Запись смерти:</b> Двойной клик по маркеру запускает таймер на 15 мин.<br>
                • <b>Поиск:</b> Введите имя в поиске. Клик по боссу в поиске запустит таймер и сфокусирует камеру.</p>
 
-            <h3 style="color:#00ffcc;">3. Эпические Боссы</h3>
-            <p>• Выберите время начала респауна через карточку сверху.<br>
-               • Желтый — ожидание, Розовый — окно респауна.</p>
-            <h3 style="color:#00ffcc;">4. <span onclick="copyTrayLink()" style="color: #ffd700; text-decoration: underline; cursor: pointer;">Скопировать ссылку на трей</span></h3>
+            <h3 style="color:#00ffcc;">3. <span onclick="copyTrayLink()" style="color: #ffd700; text-decoration: underline; cursor: pointer;">Скопировать ссылку на трей</span></h3>
         </div>
         <button class="btn" style="background:#ffd700; color:#000; margin-top: 20px;" onclick="toggleFAQ(false)">ПОНЯТНО</button>
     </div>
@@ -179,11 +159,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const rbRef = db.ref('bosses');
-    const epicRef = db.ref('epics');
 
-    const epicsList = ["queen ant", "core", "orfen", "zaken", "baium", "frintezza", "antharas", "valakas", "beleth"];
-    let epicStates = {};
-    let activeEpicId = null;
     let searchQuery = ""; 
 
     let bossData = [
@@ -283,14 +259,6 @@
             scale = newScale; update(); 
         }, { passive: false });
 
-        document.getElementById('hidden-date-input').addEventListener('change', (e) => {
-            if (activeEpicId && e.target.value) {
-                const startTime = new Date(e.target.value).getTime();
-                epicRef.child(activeEpicId).set({ startTime });
-                activeEpicId = null; e.target.value = '';
-            }
-        });
-
         document.getElementById('search-input').addEventListener('input', (e) => {
             searchQuery = e.target.value.toLowerCase();
             renderMonitor();
@@ -308,50 +276,15 @@
 
     function init() {
         wrapper.style.backgroundImage = `url('https://github.com/iDLC1990/FarmRB/blob/main/map.gif?raw=true')`;
-        renderEpicSidebar(); addSpecialMarker();
-        listenFirebase(); listenEpics();
+        addSpecialMarker();
+        listenFirebase();
         setInterval(tick, 1000); setInterval(updateGameTime, 1000);
         update();
     }
 
-    function renderEpicSidebar() {
-        const container = document.getElementById('top-sidebar');
-        container.innerHTML = epicsList.map(name => {
-            const id = name.replace(/\s+/g, '_');
-            return `<div class="epic-item" id="btn-${id}" onclick="openCalendar('${id}')">
-                <div class="epic-name">${name}</div>
-                <div id="timer-${id}" class="epic-timer">OFF</div>
-            </div>`;
-        }).join('');
-    }
-
-    function openCalendar(id) { activeEpicId = id; document.getElementById('hidden-date-input').showPicker(); }
-    function listenEpics() { epicRef.on('value', snap => { epicStates = snap.val() || {}; }); }
-
     // Логика свечения меток
     function tick() {
         const now = Date.now();
-        // Эпики
-        epicsList.forEach(name => {
-            const id = name.replace(/\s+/g, '_');
-            const el = document.getElementById(`timer-${id}`);
-            if (!el) return;
-            const data = epicStates[id];
-            if (!data || !data.startTime) { el.innerText = "OFF"; el.className = "epic-timer"; return; }
-            const diff = data.startTime - now;
-            if (diff > 0) {
-                const h = Math.floor(diff/3600000).toString().padStart(2,'0');
-                const m = Math.floor((diff%3600000)/60000).toString().padStart(2,'0');
-                const s = Math.floor((diff%60000)/1000).toString().padStart(2,'0');
-                el.innerText = `${h}:${m}:${s}`; el.className = "epic-timer timer-wait";
-            } else if (Math.abs(diff) < 1800000) {
-                const passed = Math.abs(diff);
-                const m = Math.floor(passed/60000).toString().padStart(2,'0');
-                const s = Math.floor((passed%60000)/1000).toString().padStart(2,'0');
-                el.innerText = `WINDOW:: ${m}:${s}`; el.className = "epic-timer timer-window";
-            } else { el.innerText = "READY"; el.className = "epic-timer timer-ready"; }
-        });
-
         // Обычные РБ
         bossData.forEach(boss => {
             const m = document.getElementById('rb-' + boss.id);
