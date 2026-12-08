@@ -6,7 +6,6 @@
     <title>L2 Boss Map</title>
     <script src="https://cdn.jsdelivr.net/npm/firebase@8.10.0/firebase-app.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/firebase@8.10.0/firebase-database.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/firebase@8.10.0/firebase-auth.js"></script>
     <style>
         body { 
             margin: 0; padding: 0; background: #000; color: #eee; 
@@ -120,13 +119,6 @@
         #faq-overlay, #minimap-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); z-index: 5000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
         #hidden-date-input { position: absolute; opacity: 0; pointer-events: none; }
         .special-marker { background: #ffd700 !important; border: 2px solid #fff !important; animation: pulse 1.5s infinite; z-index: 25; }
-        #login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 6000; display: none; align-items: center; justify-content: center; }
-        .login-box { background: #111; border: 2px solid #00ffcc; border-radius: 12px; padding: 20px; width: 280px; }
-        .login-box h3 { margin: 0 0 12px; color: #00ffcc; }
-        .login-box input { width: 100%; box-sizing: border-box; padding: 9px; margin-bottom: 8px; background: #000; color: #eee; border: 1px solid #333; border-radius: 6px; }
-        #login-error { color: #ff5555; font-size: 12px; min-height: 16px; margin-bottom: 6px; }
-        #editor-tools { display: none; margin-bottom: 5px; }
-        #editor-tools .btn { background: #222; color: #ffd700; border: 1px solid #665500; font-size: 12px; padding: 7px; }
     </style>
 </head>
 <body>
@@ -138,16 +130,11 @@
     <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
         <div id="game-time">00:00</div>
         <!-- Кнопка обновления -->
-        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#00ffcc; border:1px solid #00ffcc; cursor:pointer; margin-right: 5px; font-size: 16px;" onclick="location.reload()" title="Обновить страницу">🔄</button>
+        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#00ffcc; border:1px solid #00ffcc; cursor:pointer; margin-right: 5px; font-size: 16px;" onclick="manualRefresh()" title="Обновить метки">🔄</button>
         <!-- Кнопка FAQ -->
         <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#ffd700; border:1px solid #ffd700; cursor:pointer;" onclick="toggleFAQ(true)">?</button>
     </div>
     <button onclick="toggleEditor()" id="editor-btn" class="btn btn-editor">РЕДАКТОР: ВЫКЛ</button>
-    <div id="editor-tools">
-        <button class="btn" onclick="seedMissingBosses()">Добавить недостающих РБ в базу</button>
-        <button class="btn" onclick="resetTimers()">Сбросить все таймеры</button>
-        <button class="btn" onclick="adminLogout()">Выйти из админки</button>
-    </div>
 
     <!-- ПОЛЕ ПОИСКА -->
     <input type="text" id="search-input" placeholder="Поиск РБ (введите для записи смерти)...">
@@ -156,17 +143,6 @@
 </div>
 
 <div id="viewport"><div id="map-wrapper"></div></div>
-
-<div id="login-overlay">
-    <div class="login-box">
-        <h3>Вход администратора</h3>
-        <input type="email" id="login-email" placeholder="Email" autocomplete="username">
-        <input type="password" id="login-pass" placeholder="Пароль" autocomplete="current-password">
-        <div id="login-error"></div>
-        <button class="btn" id="login-ok" style="background:#00ffcc; color:#000;">Войти</button>
-        <button class="btn" id="login-cancel" style="background:#222; color:#ccc;">Отмена</button>
-    </div>
-</div>
 
 <div id="faq-overlay">
     <div style="background: #111; border: 2px solid #00ffcc; padding: 25px; border-radius: 15px; max-width: 600px; box-shadow: 0 0 30px rgba(0,255,204,0.2);">
@@ -192,12 +168,11 @@
     </div>
 </div>
 
-<div id="minimap-overlay" onclick="this.style.display='none'"><img src="34.jpg" style="width:90%; max-width:700px; border:3px solid #ffd700;"></div>
+<div id="minimap-overlay" onclick="this.style.display='none'"><img src="https://github.com/iDLC1990/FarmRB/blob/main/34.jpg?raw=true" style="width:90%; max-width:700px; border:3px solid #ffd700;"></div>
 
 <script>
     const firebaseConfig = {
         apiKey: "AIzaSyB0b73t1ztVYKqZ_Vl8LH8EF2SpaQsBMHc",
-        authDomain: "l2-rb-map.firebaseapp.com",
         projectId: "l2-rb-map",
         databaseURL: "https://l2-rb-map-default-rtdb.europe-west1.firebasedatabase.app",
     };
@@ -311,15 +286,10 @@
         document.getElementById('hidden-date-input').addEventListener('change', (e) => {
             if (activeEpicId && e.target.value) {
                 const startTime = new Date(e.target.value).getTime();
-                epicRef.child(activeEpicId).set({ startTime }).catch(err => alert('Не удалось сохранить время: ' + err.message));
+                epicRef.child(activeEpicId).set({ startTime });
                 activeEpicId = null; e.target.value = '';
             }
         });
-
-        document.getElementById('login-ok').addEventListener('click', doLogin);
-        document.getElementById('login-cancel').addEventListener('click', closeLogin);
-        document.getElementById('login-pass').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-        firebase.auth().onAuthStateChanged(user => { if (!user && isEditorMode) setEditor(false); });
 
         document.getElementById('search-input').addEventListener('input', (e) => {
             searchQuery = e.target.value.toLowerCase();
@@ -337,7 +307,7 @@
     }
 
     function init() {
-        wrapper.style.backgroundImage = `url('map.gif')`;
+        wrapper.style.backgroundImage = `url('https://github.com/iDLC1990/FarmRB/blob/main/map.gif?raw=true')`;
         renderEpicSidebar(); addSpecialMarker();
         listenFirebase(); listenEpics();
         setInterval(tick, 1000); setInterval(updateGameTime, 1000);
@@ -443,7 +413,7 @@
                     alert(`[Защита] Таймер уже запущен! Перезапись заблокирована еще на ${minLeft} мин.`);
                     return;
                 }
-                markDead(boss.id);
+                rbRef.child(boss.id).update({ isAlive: false, deathTime: Date.now() }); 
             } 
             else { lastClick = now; setTimeout(() => { if (lastClick !== 0) { focus(boss); lastClick = 0; } }, 400); }
         });
@@ -471,14 +441,13 @@
                 return;
             }
 
-            markDead(boss.id);
+            rbRef.child(boss.id).update({ isAlive: false, deathTime: now });
             searchQuery = "";
             document.getElementById('search-input').value = "";
             renderMonitor();
         }
     }
 
-    let monitorKey = null;
     function renderMonitor() {
         const list = document.getElementById('monitor-list');
         const now = Date.now();
@@ -491,7 +460,7 @@
             filtered.sort((a,b) => (a.deathTime || 0) - (b.deathTime || 0));
         }
 
-        const rows = filtered.map(b => {
+        list.innerHTML = filtered.map((b, index) => {
             let timeStr = "READY"; let isTimer = false;
             if (b.deathTime && !b.isAlive) {
                 const rem = 900 - Math.floor((now-b.deathTime)/1000);
@@ -499,27 +468,13 @@
                 else if (rem <= 0 && rem > -1800) { timeStr = " "; }
             }
             if (b.isAlive) { timeStr = "ALIVE"; isTimer = true; }
-            return { b, timeStr, cls: isTimer ? 'timer-active-text' : 'ready-text' };
-        });
 
-        // Если набор боссов в списке не изменился — обновляем только таймеры,
-        // иначе перерисовка каждую секунду "съедает" клики по списку.
-        const key = filtered.map(b => b.id).join('|');
-        if (key === monitorKey) {
-            const spans = list.querySelectorAll('[data-t]');
-            rows.forEach((r, i) => { if (spans[i]) { spans[i].textContent = r.timeStr; spans[i].className = r.cls; } });
-            return;
-        }
-        monitorKey = key;
-
-        list.innerHTML = rows.map((r, index) => {
-            const b = r.b;
             return `<div class="monitor-item" onclick="handleBossListClick('${b.id}')">
                 <div style="display: flex; align-items: center;">
                     <span style="color:#555; margin-right:10px; font-family:monospace;">${index + 1}.</span>
                     <div><b>${b.name}</b><div class="monitor-note">${b.note || ''}</div></div>
                 </div>
-                <span class="${r.cls}" data-t>${r.timeStr}</span>
+                <span class="${isTimer ? 'timer-active-text' : 'ready-text'}">${timeStr}</span>
             </div>`;
         }).join('');
     }
@@ -531,65 +486,12 @@
         scale = 1; posX = (window.innerWidth/2) - (l*scale); posY = (window.innerHeight/2) - (t*scale); update();
     }
 
-    function setEditor(on) {
-        isEditorMode = on;
-        const btn = document.getElementById('editor-btn');
-        btn.classList.toggle('active', on);
-        btn.textContent = on ? 'РЕДАКТОР: ВКЛ' : 'РЕДАКТОР: ВЫКЛ';
-        document.getElementById('editor-tools').style.display = on ? 'block' : 'none';
-    }
-
     function toggleEditor() {
-        if (isEditorMode) { setEditor(false); return; }
-        if (firebase.auth().currentUser) { setEditor(true); return; }
-        document.getElementById('login-error').textContent = '';
-        document.getElementById('login-overlay').style.display = 'flex';
-        document.getElementById('login-email').focus();
+        if (!isEditorMode) { if (prompt("Пароль:") === "D36rk43mgm") isEditorMode = true; else return; } else isEditorMode = false;
+        document.getElementById('editor-btn').classList.toggle('active', isEditorMode);
     }
 
-    function closeLogin() {
-        document.getElementById('login-overlay').style.display = 'none';
-        document.getElementById('login-pass').value = '';
-    }
-
-    function doLogin() {
-        const email = document.getElementById('login-email').value.trim();
-        const pass = document.getElementById('login-pass').value;
-        if (!email || !pass) return;
-        firebase.auth().signInWithEmailAndPassword(email, pass)
-            .then(() => { closeLogin(); setEditor(true); })
-            .catch(() => { document.getElementById('login-error').textContent = 'Неверный email или пароль'; });
-    }
-
-    function adminLogout() {
-        firebase.auth().signOut();
-        setEditor(false);
-    }
-
-    // Все записи ниже проходят только для администратора (проверяется правилами Firebase, а не этим кодом)
-    function resetTimers() {
-        if (!confirm("Сбросить таймеры у ВСЕХ боссов?")) return;
-        const updates = {};
-        bossData.forEach(b => { updates[b.id + '/isAlive'] = false; updates[b.id + '/deathTime'] = null; });
-        rbRef.update(updates).catch(err => alert('Ошибка: ' + err.message));
-    }
-
-    function seedMissingBosses() {
-        rbRef.once('value').then(snap => {
-            const data = snap.val() || {};
-            const missing = bossData.filter(b => !data[b.id]);
-            if (!missing.length) { alert('Все боссы уже есть в базе.'); return; }
-            if (!confirm('Добавить в базу боссов: ' + missing.length + '?\nСуществующие таймеры и позиции не изменятся.')) return;
-            const updates = {};
-            missing.forEach(b => { updates[b.id] = { isAlive: false, pos: b.pos }; });
-            return rbRef.update(updates).then(() => alert('Готово. Обновите страницу.'));
-        }).catch(err => alert('Ошибка: ' + err.message));
-    }
-
-    function markDead(id) {
-        return rbRef.child(id).update({ isAlive: false, deathTime: firebase.database.ServerValue.TIMESTAMP })
-            .catch(err => alert('Не удалось записать таймер: ' + err.message));
-    }
+    function resetTimers() { if(confirm("Сбросить?")) bossData.forEach(b => { if (b.isAlive || b.deathTime) rbRef.child(b.id).update({ isAlive: false, deathTime: null }); }); }
 
     function updateGameTime() {
         const now = new Date();
@@ -624,19 +526,23 @@
     window.onpointerup = () => {
         if (draggedBossId) {
             const m = document.getElementById('rb-' + draggedBossId);
-            if (m) {
-                const id = draggedBossId;
-                rbRef.child(id).update({ pos: `top:${m.style.top};left:${m.style.left};` }).catch(err => {
-                    alert('Не удалось сохранить позицию (нужен вход администратора): ' + err.message);
-                    const b = bossData.find(x => x.id === id);
-                    const mk = document.getElementById('rb-' + id);
-                    if (b && mk) { const q = b.pos.split(';'); mk.style.top = q[0].split(':')[1]; mk.style.left = q[1].split(':')[1]; }
-                });
-            }
+            if (m) rbRef.child(draggedBossId).update({ pos: `top:${m.style.top};left:${m.style.left};` });
             draggedBossId = null;
         }
         isDrag = false;
     };
+    function emergencyRestore() {
+        if (confirm("Вы уверены, что хотите перезаписать базу данных боссов из локального списка?")) {
+            bossData.forEach(boss => {
+                rbRef.child(boss.id).set({
+                    isAlive: false,
+                    deathTime: null,
+                    pos: boss.pos
+                });
+            });
+            alert("База данных успешно восстановлена!");
+        }
+    }
     function copyTrayLink() {
         const link = "https://drive.google.com/file/d/1tTao028f2g6yRt5akAwOVub0mBg-Fmtz/view?usp=drive_link";
         navigator.clipboard.writeText(link).then(() => {
@@ -653,7 +559,104 @@
         });
     }
 
+    function manualRefresh() {
+        if (confirm("Вы уверены, что хотите принудительно обновить и восстановить все метки боссов?")) {
+            bossData.length = 0; 
+            bossData.push(
+                { id: "Abyss_Brukunt", name: "Abyss Brukant", note: "ll_woatab 2tab", pos: "top:2721px;left:4385px;" },
+                { id: "Demon_Kurikups", name: "Demon Kurikups", note: "dd_sumtoi kirikups", pos: "top:3725px;left:3430px;" },
+                { id: "Ghost_of_the_well_Lidia", name: "Ghost of the Well Lidia", note: "ll_woatab center", pos: "top:1906px;left:4528px;" },
+                { id: "Fierce_Tiger_King_Angel", name: "Fierce Tiger King Angel", note: "ll_woatab 1tab", pos: "top:2713px;left:4517px;" },
+                { id: "Shilen_Priest_Hisilrome", name: "Shilen's Priest Hisilrome", note: "ll_woatab 3tab", pos: "top:2279px;left:4503px;" },
+                { id: "Rahha", name: "Rahha", note: "pp_woawarka KETP", pos: "top:1981px;left:4047px;" },
+                { id: "Enmity_Ghost_Ramdal", name: "Enmity Ghost Ramdal", note: "dd_sumtoi 1pl", pos: "top:2128px;left:3955px;" },
+                { id: "Gargoyle_Lord_Tiphon", name: "Gargoyle Lord Tiphon", note: "ww_ulanworktk tripon", pos: "top:1853px;left:4509px;" },
+                { id: "Demons_Agent_Falston", name: "Demon's Agent Falston", note: "ll_woatab 5tab", pos: "top:1460px;left:3819px;" },
+                { id: "Kernon_Faithful_Kelone", name: "Kernon's Faithful Servant Kelone", note: "th_ostrov bswerx", pos: "top:1838px;left:4284px;" },
+                { id: "Spirit_of_Andras the Betrayer", name: "Spirit of Andras the Betrayer", note: "ww_ulanworktk androna", pos: "top:1851px;left:4661px;" },
+                { id: "Anakim_Nemesis_Zakaron", name: "Anakim's Nemesis Zakaron", note: "kk_port1 ssakaron", pos: "top:2750px;left:4256px;" },
+                { id: "Barakiel", name: "Flame of Splendor Barakiel", note: "ll_woatab finisrb", pos: "top:1376px;left:3793px;" },
+                { id: "Korim", name: "Korim", note: "ww_ulanworktk ibobo", pos: "top:2259px;left:3958px;" },
+                { id: "Queen_Themis", name: "Palibati Queen Themis", note: "ww_ulanworktk paibatis", pos: "top:2226px;left:4712px;" },
+                { id: "Cabrio", name: "Shilen's Messenger Cabrio", note: "kk_port1 sabrio", pos: "top:2145px;left:4614px;" },
+                { id: "Savior_Mardil", name: "Immortal Savior Mardil", note: "dd_sumtoi 4pl", pos: "top:2216px;left:3954px;" },
+                { id: "Tanatos", name: "Doom Blade Tanatos", note: "pp_woawarka KBOX", pos: "top:1953px;left:4150px;" },
+                { id: "Sheshark", name: "Water Dragon Seer Sheshark", note: "th_ostrov ostrov2", pos: "top:3295px;left:3959px;" },
+                { id: "Hallate", name: "Death Lord Hallate", note: "dd_sumtoi 2pl", pos: "top:2175px;left:3959px;" },
+                { id: "Behemoth", name: "Beast Lord Behemoth", note: "LL_ULANX500 PIhIMOT", pos: "top:1870px;left:4098px;" },
+                { id: "Meanas_Anor", name: "Meanas Anor", note: "pp_woawarka wbox", pos: "top:1992px;left:4402px;" },
+                { id: "Skylancer", name: "Roaring Skylancer", note: "pp_woawarka lancer", pos: "top:2527px;left:4165px;" },
+                { id: "Hellmann", name: "Eilhalder von Hellmann", note: "th_ostrov fodvil", pos: "top:1729px;left:3504px;" },
+                { id: "Kandra", name: "Vanor Chief Kandra", note: "kk_port1 kandraa", pos: "top:1565px;left:4027px;" },
+                { id: "Lokness", name: "Fafurion's Herald Lokness", note: "th_ostrov ostrov1", pos: "top:3295px;left:3910px;" },
+                { id: "Sobekk", name: "Krokian Padisha Sobekk", note: "th_ostrov ostrov3", pos: "top:3291px;left:4064px;" },
+                { id: "Decarbia", name: "Bloody Empress Decarbia", note: "LL_ULANX500 kobria", pos: "top:2161px;left:4690px;" },
+                { id: "Ipos", name: "Death Lord Ipos", note: "LL_ULANX500 IBOS", pos: "top:1949px;left:4379px;" },
+                { id: "Shax", name: "Death Lord Shax", note: "kk_port1 sky4len", pos: "top:1997px;left:4512px;" },
+                { id: "Kernon", name: "Kernon", note: "dd_sumtoi 8pl", pos: "top:2129px;left:4074px;" },
+                { id: "Olkuth", name: "Last Lesser Giant Olkuth", note: "LL_ULANX500 PLOVER", pos: "top:2405px;left:4679px;" },
+                { id: "Naga", name: "Storm Winged Naga", note: "th_ostrov bsnaga", pos: "top:1894px;left:4227px;" },
+                { id: "Palatanos", name: "Palatanos of Horrific Power", note: "pp_woawarka PALATAN5", pos: "top:1906px;left:4305px;" },
+                { id: "Flamestone_Giant", name: "Flamestone Giant", note: "pp_woawarka WATP", pos: "top:2014px;left:4287px;" },
+                { id: "Ashakiel", name: "Ocean Flame Ashakiel", note: "th_ostrov ostrov4", pos: "top:3264px;left:4100px;" },
+                { id: "Hestia", name: "Hestia, Guardian Deity of the Hot Springs", note: "kk_port1 hestia", pos: "top:1152px;left:4191px;" },
+                { id: "Shuriel", name: "Fire of Wrath Shuriel", note: "dd_sumtoi 10pl", pos: "top:2174px;left:4076px;" },
+                { id: "Golkonda", name: "Longhorn Golkonda", note: "ww_ulanworktk halgonda", pos: "top:2216px;left:4078px;" },
+                { id: "Galaxia", name: "Cherub Galaxia", note: "dd_sumtoi 13pl", pos: "top:2261px;left:4084px;" },
+                { id: "Shadith", name: "Varka's Hero Shadith", note: "pp_woawarka iiiadit", pos: "top:1750px;left:4017px;" },
+                { id: "Mos", name: "Varka's Commander Mos", note: "LL_ULANX500 5ALI", pos: "top:1770px;left:3960px;" },
+                { id: "Ember", name: "Ember", note: "ww_ulanworktk bember", pos: "top:1173px;left:4720px;" },
+                { id: "Uruka", name: "Uruka", note: "ww_ulanworktk urkahan", pos: "top:1990px;left:3002px;" },
+                { id: "Ashutar", name: "Soul of Water Ashutar", note: "kk_port1 wwarka", pos: "top:1765px;left:3911px;" },
+                { id: "Nastron", name: "Soul of Fire Nastron", note: "kk_port1 kketra", pos: "top:1411px;left:4266px;" },
+                { id: "Horus", name: "Varka's Chief Horus", note: "LL_ULANX500 4ALI", pos: "top:1721px;left:3923px;" },
+                { id: "Halter", name: "Andreas Van Halter", note: "LL_ULANX500 PAGANKA", pos: "top:1640px;left:3222px;" },
+                { id: "Plague_Golem", name: "Plague Golem", note: "ll_woatab 4tab", pos: "top:1584px;left:4509px;" },
+                { id: "MILENU", name: "Eva's Guardian Millenu", note: "GM_RUSMAG FSO", pos: "top:3972px;left:3737px;" },
+                { id: "Brakki", name: "Ketra's Chief Brakki", note: "kk_port1 kketra", pos: "top:1385px;left:4289px;" },
+                { id: "Tayr", name: "Ketra's Commander Tayr", note: "kk_port1 kketra", pos: "top:1421px;left:4298px;" },
+                { id: "Hekaton", name: "Ketra's Hero Hekaton", note: "Ketra Hekaton", pos: "top:1477px;left:4316px;" },
+                { id: "Queen_Shyeed", name: "Queen Shyeed", note: "Queen Shyeed", pos: "top:1714px;left:3813px;" },
+                { id: "Anais", name: "Anais", note: "Anais", pos: "top:1402px;left:4036px;" },
+                { id: "Sailren", name: "Sailren", note: "Sailren", pos: "top:1956px;left:3236px;" },
+                { id: "Daimon", name: "Daimon the White-Eyes", note: "Daimon", pos: "top:1717px;left:4660px;" },
+                { id: "Glaki", name: "Last Lesser Giant Glaki", note: "Glaki", pos: "top:2492px;left:4526px;" },
+                { id: "Bumbalump", name: "Icicle Emperor Bumbalump", note: "Bumbalump", pos: "top:1103px;left:4403px;" },
+                { id: "Gorgolos", name: "Gorgolos", note: "GM_RUSMAG BATAT", pos: "top:2542px;left:4659px;" },
+                { id: "Kastor", name: "Roaring Lord Kastor", note: "Kastor", pos: "top:2035px;left:3921px;" },
+                { id: "Hekaton_Prime", name: "Hekaton Prime", note: "GM_RUSMAG BATAT", pos: "top:2606px;left:4688px;" },
+                { id: "Isabella", name: "Isabella", note: "newly added", pos: "top:2627px;left:2408px;" },
+                { id: "Royal_Sharpshooter", name: "Royal Sharpshooter", note: "newly added", pos: "top:2638px;left:3712px;" },
+                { id: "Enchanced_Mimir", name: "Enhanced Mimir", note: "newly added", pos: "top:2937px;left:4001px;" },
+                { id: "Abyssal_Makkum", name: "Abyssal Makkum", note: "newly added", pos: "top:2567px;left:3804px;" },
+                { id: "Gordon", name: "Gordon", note: "newly added", pos: "top:1577px;left:4400px;" },
+                { id: "Typhoon", name: "Typhoon", note: "newly added", pos: "top:4008px;left:2830px;" },
+                { id: "Dragon_Beast", name: "Dragon Beast", note: "undefined", pos: "top:2920px;left:4437px;" },
+                { id: "Behemoth_Leader", name: "Behemoth Leader", note: "LOA1", pos: "top:2902px;left:4279px;" },
+                { id: "Drake_Lord", name: "Drake Lord", note: "LOA2", pos: "top:2929px;left:4558px;" },
+                { id: "Last_Titan_Utenus", name: "Last Titan Utenus", note: "newly added", pos: "top:2561px;left:4707px;" }
+            );
 
+            const oldMarkers = document.querySelectorAll('.rb-marker:not(.special-marker)');
+            oldMarkers.forEach(m => m.remove());
+
+            bossData.forEach(boss => {
+                rbRef.child(boss.id).set({
+                    isAlive: false,
+                    deathTime: null,
+                    pos: boss.pos
+                });
+            });
+
+            bossData.forEach(boss => {
+                createMarker(boss);
+            });
+
+            renderMonitor();
+
+            alert("Карта и база данных успешно обновлены!");
+        }
+    }
 </script>
 </body>
 </html>
