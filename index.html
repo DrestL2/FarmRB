@@ -158,6 +158,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const rbRef = db.ref('bosses');
+    const MARK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 
     let searchQuery = ""; 
 
@@ -339,10 +340,10 @@
             e.stopPropagation(); if (isEditorMode) return;
             const now = Date.now();
             if (now - lastClick < 400) { 
-                // ЗАЩИТА НА 45 МИНУТ (2700000 мс) ПО КЛИКУ НА КАРТЕ
-                if (boss.deathTime && (now - boss.deathTime < 2700000)) {
-                    const minLeft = Math.ceil((2700000 - (now - boss.deathTime)) / 60000);
-                    alert(`[Защита] Таймер уже запущен! Перезапись заблокирована еще на ${minLeft} мин.`);
+                // Защита от повторной отметки в течение 6 часов после убийства.
+                if (boss.deathTime && (now - boss.deathTime < MARK_COOLDOWN_MS)) {
+                    const minLeft = Math.ceil((MARK_COOLDOWN_MS - (now - boss.deathTime)) / 60000);
+                    alert(`[Защита] Босс уже отмечен. Повторная отметка будет доступна через ${minLeft} мин.`);
                     return;
                 }
                 rbRef.child(boss.id).update({ isAlive: false, deathTime: Date.now() }); 
@@ -352,7 +353,7 @@
         wrapper.appendChild(m);
     }
 
-    // ЛОГИКА КЛИКА В СПИСКЕ (Поиск + Фокус) + Защита 45 мин
+    // ЛОГИКА КЛИКА В СПИСКЕ (Поиск + Фокус) + Защита 6 часов
     function handleBossListClick(id) {
         const boss = bossData.find(b => b.id === id);
         if (!boss) return;
@@ -363,10 +364,10 @@
         // 2. Если включен поиск, записываем смерть
         if (searchQuery.length > 0) {
             const now = Date.now();
-            // ЗАЩИТА НА 45 МИНУТ (2700000 мс) ПРИ ИСПОЛЬЗОВАНИИ ПОИСКА
-            if (boss.deathTime && (now - boss.deathTime < 2700000)) {
-                const minLeft = Math.ceil((2700000 - (now - boss.deathTime)) / 60000);
-                alert(`[Защита] Этот босс уже мертв. Таймер заблокирован от перезаписи еще на ${minLeft} мин.`);
+            // Не позволяем обновить таймер раньше чем через 6 часов.
+            if (boss.deathTime && (now - boss.deathTime < MARK_COOLDOWN_MS)) {
+                const minLeft = Math.ceil((MARK_COOLDOWN_MS - (now - boss.deathTime)) / 60000);
+                alert(`[Защита] Босс уже отмечен. Повторная отметка будет доступна через ${minLeft} мин.`);
                 searchQuery = "";
                 document.getElementById('search-input').value = "";
                 renderMonitor();
