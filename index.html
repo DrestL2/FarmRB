@@ -85,6 +85,10 @@
 
         /* ЭЛЕМЕНТЫ СПИСКА */
         .monitor-item { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 10px; border-bottom: 1px solid #222; cursor: pointer; }
+        #alive-now { display: none; flex: 0 0 auto; max-height: 180px; overflow-y: auto; margin-top: 12px; padding: 10px; border: 1px solid #245c53; border-radius: 8px; background: rgba(0, 50, 42, .35); }
+        #alive-now h3 { margin: 0 0 6px; color: #00ffcc; font-size: 14px; }
+        .alive-now-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(0,255,204,.12); font-size: 12px; }
+        .alive-now-status { color: #00ff99; font-weight: bold; }
         .ready-text { color: #ff3300; font-weight: bold; }
         .timer-active-text { color: #00ffcc; font-weight: bold; }
         
@@ -120,6 +124,8 @@
 
     <!-- ПОЛЕ ПОИСКА -->
     <input type="text" id="search-input" placeholder="Поиск РБ (введите для записи смерти)...">
+
+    <div id="alive-now"><h3>ЖИВ СЕЙЧАС</h3><div id="alive-now-list"></div></div>
     
     <div id="monitor-list"></div>
 </div>
@@ -158,6 +164,8 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const rbRef = db.ref('bosses');
+    const aliveNowRef = db.ref('aliveNow');
+    let aliveNowData = {};
 
     let searchQuery = ""; 
 
@@ -278,6 +286,7 @@
         addSpecialMarker();
         listenFirebase();
         setInterval(tick, 1000); setInterval(updateGameTime, 1000);
+        setInterval(() => renderAliveNow(aliveNowData), 1000);
         update();
     }
 
@@ -326,6 +335,29 @@
                 }
             });
         });
+        aliveNowRef.on('value', (snapshot) => {
+            aliveNowData = snapshot.val() || {};
+            renderAliveNow(aliveNowData);
+        });
+    }
+
+    function renderAliveNow(records) {
+        const panel = document.getElementById('alive-now');
+        const list = document.getElementById('alive-now-list');
+        if (!panel || !list) return;
+        const now = Date.now();
+        const active = Object.entries(records).filter(([id, record]) => {
+            return bossData.some(boss => boss.id === id) && record &&
+                Number(record.expiresAt || 0) > now;
+        }).sort((a, b) => Number(a[1].expiresAt) - Number(b[1].expiresAt));
+        panel.style.display = active.length ? 'block' : 'none';
+        list.innerHTML = active.map(([id, record]) => {
+            const boss = bossData.find(item => item.id === id);
+            const remaining = Math.max(0, Math.floor((Number(record.expiresAt) - now) / 1000));
+            const minutes = Math.floor(remaining / 60);
+            const seconds = String(remaining % 60).padStart(2, '0');
+            return `<div class="alive-now-row"><span>${boss.name}</span><span class="alive-now-status">ALIVE ${minutes}:${seconds}</span></div>`;
+        }).join('');
     }
 
     function createMarker(boss) {
@@ -592,3 +624,4 @@
 </script>
 </body>
 </html>
+
