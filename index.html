@@ -179,6 +179,8 @@
     const db = firebase.database();
     const rbRef = db.ref('bosses');
     const MARK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const BOSS_SPAWN_DELAY_MS = 15 * 60 * 1000;
+    const BOSS_ALIVE_WINDOW_MS = 10 * 60 * 1000;
     const GAME_TIME_OFFSET_MINUTES = 6 * 60;
 
     let searchQuery = ""; 
@@ -360,8 +362,8 @@
             if (!m || m.classList.contains('dragging')) return;
             m.classList.remove('is-alive', 'is-window');
             const now = Date.now();
-            const waitTime = 900000; 
-            const windowDuration = 1800000; 
+            const waitTime = BOSS_SPAWN_DELAY_MS;
+            const windowDuration = BOSS_ALIVE_WINDOW_MS;
 
             if (boss.isAlive) { 
                 m.classList.add('is-alive'); 
@@ -446,16 +448,16 @@
         if (searchQuery.length > 0) {
             filtered = bossData.filter(b => b.name.toLowerCase().includes(searchQuery));
         } else {
-            filtered = bossData.filter(b => b.isAlive || (b.deathTime && (900 - Math.floor((now-b.deathTime)/1000)) > -1800));
+            filtered = bossData.filter(b => b.isAlive || (b.deathTime && now - b.deathTime < BOSS_SPAWN_DELAY_MS + BOSS_ALIVE_WINDOW_MS));
             filtered.sort((a,b) => (a.deathTime || 0) - (b.deathTime || 0));
         }
 
         list.innerHTML = filtered.map((b, index) => {
             let timeStr = "READY"; let isTimer = false;
             if (b.deathTime && !b.isAlive) {
-                const rem = 900 - Math.floor((now-b.deathTime)/1000);
+                const rem = Math.floor((BOSS_SPAWN_DELAY_MS - (now-b.deathTime)) / 1000);
                 if (rem > 0) { timeStr = `${Math.floor(rem/60)}:${(rem%60).toString().padStart(2,'0')}`; isTimer = true; }
-                else if (rem <= 0 && rem > -1800) { timeStr = " "; }
+                else if (rem <= 0 && rem > -(BOSS_ALIVE_WINDOW_MS / 1000)) { timeStr = " "; }
             }
             if (b.isAlive) { timeStr = "ALIVE"; isTimer = true; }
 
