@@ -112,7 +112,7 @@
     <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
         <div id="game-time">00:00</div>
         <!-- Кнопка обновления -->
-        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#00ffcc; border:1px solid #00ffcc; cursor:pointer; margin-right: 5px; font-size: 16px;" onclick="manualRefresh()" title="Обновить метки">🔄</button>
+        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#00ffcc; border:1px solid #00ffcc; cursor:pointer; margin-right: 5px; font-size: 16px;" onclick="manualRefresh()" title="Обновить метки карты, сохранив таймеры">🔄</button>
         <!-- Кнопка FAQ -->
         <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#ffd700; border:1px solid #ffd700; cursor:pointer;" onclick="toggleFAQ(true)">?</button>
     </div>
@@ -526,7 +526,7 @@
     }
 
     function manualRefresh() {
-        if (confirm("Вы уверены, что хотите принудительно обновить и восстановить все метки боссов?")) {
+        if (confirm("Обновить метки карты? Состояния боссов и шестичасовые ограничения сохранятся.")) {
             bossData.length = 0; 
             bossData.push(
                 { id: "Abyss_Brukunt", name: "Abyss Brukant", pos: "top:2721px;left:4385px;" },
@@ -606,12 +606,10 @@
             const oldMarkers = document.querySelectorAll('.rb-marker:not(.special-marker)');
             oldMarkers.forEach(m => m.remove());
 
+            // Обновляем только координаты. Полная запись через set() стирала бы
+            // deathTime/isAlive и тем самым обходила бы ограничение повторной отметки.
             bossData.forEach(boss => {
-                rbRef.child(boss.id).set({
-                    isAlive: false,
-                    deathTime: null,
-                    pos: boss.pos
-                });
+                rbRef.child(boss.id).update({ pos: boss.pos });
             });
 
             bossData.forEach(boss => {
@@ -620,7 +618,7 @@
 
             renderMonitor();
 
-            alert("Карта и база данных успешно обновлены!");
+            alert("Метки карты обновлены. Таймеры и ограничения сохранены.");
         }
     }
 </script>
