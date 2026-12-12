@@ -159,6 +159,7 @@
     const db = firebase.database();
     const rbRef = db.ref('bosses');
     const MARK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const GAME_TIME_OFFSET_MINUTES = 6 * 60;
 
     let searchQuery = ""; 
 
@@ -282,6 +283,54 @@
         update();
     }
 
+    function showMarkNotice(message) {
+        let notice = document.getElementById('radar-mark-notice');
+        if (!notice) {
+            notice = document.createElement('div');
+            notice.id = 'radar-mark-notice';
+            Object.assign(notice.style, {
+                position: 'fixed', top: '18px', left: '50%', transform: 'translateX(-50%)',
+                zIndex: '10000', maxWidth: '80vw', padding: '10px 16px',
+                background: 'rgba(10,16,22,.95)', color: '#fff', border: '1px solid #00ffcc',
+                borderRadius: '6px', font: 'bold 14px Segoe UI,sans-serif', display: 'none'
+            });
+            document.body.appendChild(notice);
+        }
+        notice.textContent = message;
+        notice.style.display = 'block';
+        clearTimeout(notice.hideTimer);
+        notice.hideTimer = setTimeout(() => { notice.style.display = 'none'; }, 5000);
+    }
+
+    function markBossWithCooldown(boss) {
+        const markedAt = Date.now();
+        window.__lastBossMarkResult = { id: boss.id, done: false };
+        rbRef.child(boss.id).transaction(current => {
+            current = current || {};
+            const previousMark = Number(current.deathTime) || 0;
+            if (previousMark && markedAt - previousMark < MARK_COOLDOWN_MS) return;
+            return { ...current, isAlive: false, deathTime: markedAt };
+        }, (error, committed, snapshot) => {
+            const current = snapshot && snapshot.val() || {};
+            const result = {
+                id: boss.id, done: true, committed: !!committed,
+                error: error ? error.message : '', deathTime: Number(current.deathTime) || 0
+            };
+            window.__lastBossMarkResult = result;
+            if (error) {
+                showMarkNotice(`Не удалось сохранить отметку: ${error.message}`);
+            } else if (committed) {
+                showMarkNotice(`${boss.name}: отметка сохранена.`);
+            } else {
+                const minutes = Math.max(1, Math.ceil(
+                    (MARK_COOLDOWN_MS - (Date.now() - result.deathTime)) / 60000
+                ));
+                showMarkNotice(`${boss.name}: повторная отметка будет доступна через ${minutes} мин.`);
+            }
+        }, false);
+    }
+    window.markBossWithCooldown = markBossWithCooldown;
+
     // Логика свечения меток
     function tick() {
         const now = Date.now();
@@ -339,14 +388,8 @@
         m.addEventListener('click', (e) => {
             e.stopPropagation(); if (isEditorMode) return;
             const now = Date.now();
-            if (now - lastClick < 400) { 
-                // Защита от повторной отметки в течение 6 часов после убийства.
-                if (boss.deathTime && (now - boss.deathTime < MARK_COOLDOWN_MS)) {
-                    const minLeft = Math.ceil((MARK_COOLDOWN_MS - (now - boss.deathTime)) / 60000);
-                    alert(`[Защита] Босс уже отмечен. Повторная отметка будет доступна через ${minLeft} мин.`);
-                    return;
-                }
-                rbRef.child(boss.id).update({ isAlive: false, deathTime: Date.now() }); 
+            if (now - lastClick < 400) {
+                markBossWithCooldown(boss);
             } 
             else { lastClick = now; setTimeout(() => { if (lastClick !== 0) { focus(boss); lastClick = 0; } }, 400); }
         });
@@ -364,17 +407,7 @@
         // 2. Если включен поиск, записываем смерть
         if (searchQuery.length > 0) {
             const now = Date.now();
-            // Не позволяем обновить таймер раньше чем через 6 часов.
-            if (boss.deathTime && (now - boss.deathTime < MARK_COOLDOWN_MS)) {
-                const minLeft = Math.ceil((MARK_COOLDOWN_MS - (now - boss.deathTime)) / 60000);
-                alert(`[Защита] Босс уже отмечен. Повторная отметка будет доступна через ${minLeft} мин.`);
-                searchQuery = "";
-                document.getElementById('search-input').value = "";
-                renderMonitor();
-                return;
-            }
-
-            rbRef.child(boss.id).update({ isAlive: false, deathTime: now });
+            markBossWithCooldown(boss);
             searchQuery = "";
             document.getElementById('search-input').value = "";
             renderMonitor();
@@ -429,7 +462,7 @@
     function updateGameTime() {
         const now = new Date();
         const nowSec = (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
-        let gameMin = Math.floor(1225 + (nowSec - 80654) / 10);
+        let gameMin = Math.floor(1225 + (nowSec - 80654) / 10 + GAME_TIME_OFFSET_MINUTES);
         gameMin = ((gameMin % 1440) + 1440) % 1440;
         document.getElementById('game-time').innerText = `${Math.floor(gameMin/60).toString().padStart(2,'0')}:${(gameMin%60).toString().padStart(2,'0')}`;
     }
