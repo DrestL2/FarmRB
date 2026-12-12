@@ -178,7 +178,7 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const rbRef = db.ref('bosses');
-    const MARK_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+    const MARK_COOLDOWN_MS = 11 * 60 * 60 * 1000;
     const BOSS_SPAWN_DELAY_MS = 15 * 60 * 1000;
     const BOSS_ALIVE_WINDOW_MS = 10 * 60 * 1000;
     const GAME_TIME_OFFSET_MINUTES = 6 * 60;
@@ -422,7 +422,7 @@
         wrapper.appendChild(m);
     }
 
-    // ЛОГИКА КЛИКА В СПИСКЕ (Поиск + Фокус) + Защита 6 часов
+    // ЛОГИКА КЛИКА В СПИСКЕ (Поиск + Фокус) + Защита 11 часов
     function handleBossListClick(id) {
         const boss = bossData.find(b => b.id === id);
         if (!boss) return;
@@ -552,7 +552,7 @@
     }
 
     function manualRefresh() {
-        if (confirm("Обновить метки карты? Состояния боссов и шестичасовые ограничения сохранятся.")) {
+        if (confirm("Обновить метки карты? Состояния боссов и ограничения повторной отметки на 11 часов сохранятся.")) {
             const refreshButton = document.getElementById('refresh-map-button');
             refreshButton.disabled = true;
             refreshButton.classList.add('is-refreshing');
