@@ -89,6 +89,22 @@
         .timer-active-text { color: #00ffcc; font-weight: bold; }
         
         #game-time { font-size:36px; color:#ffd700; font-family:monospace; margin-right: 10px; }
+        .toolbar-icon-btn {
+            flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center;
+            padding: 0; border-radius: 10px; background: linear-gradient(145deg, #1d2a32, #10171d);
+            color: #00ffcc; border: 1px solid rgba(0,255,204,.55); cursor: pointer;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 7px rgba(0,0,0,.35);
+            transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
+        }
+        .toolbar-icon-btn:hover { transform: translateY(-1px); background: #20343d; box-shadow: 0 0 12px rgba(0,255,204,.24); }
+        .toolbar-icon-btn:active { transform: translateY(0) scale(.96); }
+        .toolbar-icon-btn:disabled { opacity: .65; cursor: wait; }
+        .toolbar-icon-btn svg { width: 17px; height: 17px; transition: transform .2s ease; }
+        #refresh-map-button:hover svg { transform: rotate(35deg); }
+        #refresh-map-button.is-refreshing svg { animation: refresh-spin .8s linear infinite; }
+        @keyframes refresh-spin { to { transform: rotate(360deg); } }
+        .toolbar-icon-btn.help-action { color: #ffd700; border-color: rgba(255,215,0,.5); }
+        .toolbar-icon-btn.help-action:hover { background: #342d18; box-shadow: 0 0 12px rgba(255,215,0,.22); }
         .btn { width:100%; padding:10px; border-radius:8px; font-weight:bold; margin-bottom:5px; cursor:pointer; border: none; }
         .btn-editor { background:#222; color:#0f0; border: 1px solid #050; }
         .btn-editor.active { background:#050; color:#fff; }
@@ -111,15 +127,19 @@
 <div id="sidebar">
     <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
         <div id="game-time">00:00</div>
-        <!-- Кнопка обновления -->
-        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#00ffcc; border:1px solid #00ffcc; cursor:pointer; margin-right: 5px; font-size: 16px;" onclick="manualRefresh()" title="Обновить метки карты, сохранив таймеры">🔄</button>
-        <!-- Кнопка FAQ -->
-        <button style="width:30px; height:30px; border-radius:50%; background:#222; color:#ffd700; border:1px solid #ffd700; cursor:pointer;" onclick="toggleFAQ(true)">?</button>
+        <button id="refresh-map-button" class="toolbar-icon-btn" onclick="manualRefresh()"
+                title="Обновить карту и сохранить активные таймеры" aria-label="Обновить карту">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M20 7v5h-5M4.7 9A8 8 0 0 1 18.5 6L20 7M4 17v-5h5m10.3 3A8 8 0 0 1 5.5 18L4 17"
+                      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+        </button>
+        <button class="toolbar-icon-btn help-action" onclick="toggleFAQ(true)" title="Справка" aria-label="Справка">?</button>
     </div>
     <button onclick="toggleEditor()" id="editor-btn" class="btn btn-editor">РЕДАКТОР: ВЫКЛ</button>
 
     <!-- ПОЛЕ ПОИСКА -->
-    <input type="text" id="search-input" placeholder="Поиск РБ (введите для записи смерти)...">
+    <input type="text" id="search-input" placeholder="Найти босса и запустить таймер...">
 
     <div id="monitor-list"></div>
 </div>
@@ -136,12 +156,12 @@
                • <b>Сайдбар:</b> Вы можете менять ширину левого меню, потянув за его правый край.</p>
 
             <h3 style="color:#00ffcc;">2. Обычные Боссы (РБ)</h3>
-            <p>• <span style="color:#ff4400;">●</span> <b>Красный:</b> Босс жив.<br>
-               • <span style="color:#00ff00;">●</span> <b>Зеленый:</b> Идет окно респауна (30 мин после таймера).<br>
-               • <b>Запись смерти:</b> Двойной клик по маркеру запускает таймер на 15 мин.<br>
+            <p>• <span style="color:#ff4400;">●</span> <b>Красный:</b> предупреждение — босс скоро появится.<br>
+               • <span style="color:#00ff00;">●</span> <b>Зелёный:</b> босс уже респнулся и жив.<br>
+               • <b>Запуск таймера:</b> двойной клик по маркеру запускает 15-минутный отсчёт до появления босса.<br>
                • <b>Поиск:</b> Введите имя в поиске. Клик по боссу в поиске запустит таймер и сфокусирует камеру.</p>
 
-            <h3 style="color:#00ffcc;">3. <span onclick="copyTrayLink()" style="color: #ffd700; text-decoration: underline; cursor: pointer;">Скопировать ссылку на трей</span></h3>
+            <h3 style="color:#00ffcc;">3. <span onclick="copyOverlayLink()" style="color: #ffd700; text-decoration: underline; cursor: pointer;">Скопировать ссылку на Overlay</span></h3>
         </div>
         <button class="btn" style="background:#ffd700; color:#000; margin-top: 20px;" onclick="toggleFAQ(false)">ПОНЯТНО</button>
     </div>
@@ -357,24 +377,28 @@
         renderMonitor();
     }
 
-    function listenFirebase() {
-        rbRef.on('value', (snapshot) => {
-            const data = snapshot.val() || {};
-            Object.keys(data).forEach(id => {
-                const item = data[id];
-                let boss = bossData.find(b => b.id === id);
-                if (boss) { 
-                    boss.isAlive = item.isAlive || false;
-                    boss.deathTime = item.deathTime || null;
-                    boss.pos = item.pos || boss.pos;
-                    createMarker(boss);
-                    const m = document.getElementById('rb-' + id);
-                    if (m && !m.classList.contains('dragging')) {
-                        const p = boss.pos.split(';');
-                        m.style.top = p[0].split(':')[1]; m.style.left = p[1].split(':')[1];
-                    }
+    function syncBossDataFromFirebase(data) {
+        bossData.forEach(boss => {
+            const item = data[boss.id] || {};
+            boss.isAlive = !!item.isAlive;
+            boss.deathTime = Number(item.deathTime) || null;
+            boss.pos = item.pos || boss.pos;
+            createMarker(boss);
+            const marker = document.getElementById('rb-' + boss.id);
+            if (marker && !marker.classList.contains('dragging')) {
+                const parts = boss.pos.split(';');
+                if (parts.length >= 2) {
+                    marker.style.top = parts[0].split(':')[1];
+                    marker.style.left = parts[1].split(':')[1];
                 }
-            });
+            }
+        });
+        tick();
+    }
+
+    function listenFirebase() {
+        rbRef.on('value', snapshot => {
+            syncBossDataFromFirebase(snapshot.val() || {});
         });
     }
 
@@ -509,10 +533,10 @@
             alert("База данных успешно восстановлена!");
         }
     }
-    function copyTrayLink() {
+    function copyOverlayLink() {
         const link = "https://drive.google.com/file/d/1u8ysoxdbPd4k-VYSawMf7swR7rgzxxEP/view?usp=sharing";
         navigator.clipboard.writeText(link).then(() => {
-            alert("Ссылка скопирована! Теперь вставьте её в адресную строку браузера.");
+            alert("Ссылка на Overlay скопирована. Вставь её, чтобы открыть или скачать программу.");
         }).catch(err => {
             // Запасной вариант, если браузер блокирует Clipboard API
             const el = document.createElement('textarea');
@@ -521,12 +545,15 @@
             el.select();
             document.execCommand('copy');
             document.body.removeChild(el);
-            alert("Ссылка скопирована!");
+            alert("Ссылка на Overlay скопирована.");
         });
     }
 
     function manualRefresh() {
         if (confirm("Обновить метки карты? Состояния боссов и шестичасовые ограничения сохранятся.")) {
+            const refreshButton = document.getElementById('refresh-map-button');
+            refreshButton.disabled = true;
+            refreshButton.classList.add('is-refreshing');
             bossData.length = 0; 
             bossData.push(
                 { id: "Abyss_Brukunt", name: "Abyss Brukant", pos: "top:2721px;left:4385px;" },
@@ -606,19 +633,25 @@
             const oldMarkers = document.querySelectorAll('.rb-marker:not(.special-marker)');
             oldMarkers.forEach(m => m.remove());
 
-            // Обновляем только координаты. Полная запись через set() стирала бы
-            // deathTime/isAlive и тем самым обходила бы ограничение повторной отметки.
-            bossData.forEach(boss => {
-                rbRef.child(boss.id).update({ pos: boss.pos });
-            });
-
-            bossData.forEach(boss => {
-                createMarker(boss);
-            });
-
-            renderMonitor();
-
-            alert("Метки карты обновлены. Таймеры и ограничения сохранены.");
+            // Обновляем только координаты, затем дожидаемся чтения общей базы.
+            // Так метки, состояния и список таймеров обновятся прямо на странице.
+            Promise.all(bossData.map(boss => rbRef.child(boss.id).update({ pos: boss.pos })))
+                .then(() => rbRef.once('value'))
+                .then(snapshot => {
+                    syncBossDataFromFirebase(snapshot.val() || {});
+                    showMarkNotice("Метки обновлены. Таймеры и состояния боссов сохранены.");
+                })
+                .catch(error => {
+                    console.error("Не удалось обновить метки:", error);
+                    // Даже при ошибке базы карта остаётся доступной с локальными метками.
+                    bossData.forEach(createMarker);
+                    tick();
+                    showMarkNotice("Не удалось полностью обновить метки. Проверь подключение к Firebase.");
+                })
+                .finally(() => {
+                    refreshButton.disabled = false;
+                    refreshButton.classList.remove('is-refreshing');
+                });
         }
     }
 </script>
